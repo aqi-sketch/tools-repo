@@ -1,0 +1,426 @@
+<!doctype html>
+<html lang="pt">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>PDF Tools</title>
+  <!-- simple PDF icon -->
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='16' fill='%23ffffff'/%3E%3Cpath d='M30 18h28v10h-28z' fill='%23ef4444'/%3E%3Crect x='28' y='30' width='44' height='54' rx='4' fill='%23f87171'/%3E%3Ctext x='50' y='64' font-size='26' text-anchor='middle' fill='white' font-family='Arial, Helvetica, sans-serif'>PDF</text%3E%3C/svg%3E">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- PDF-Lib for PDF creation/manipulation -->
+  <script src="https://unpkg.com/pdf-lib/dist/pdf-lib.min.js"></script>
+  <!-- PDF.js for rendering pages to canvas -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/2.16.105/pdf.min.js"></script>
+  <style>
+    body { background: #ffffff; color: #0f172a; }
+    .glass { background: #ffffff; box-shadow: 0 8px 30px rgba(2,6,23,0.06); }
+    .muted { color:#6b7280 }
+    .thumb { width:140px; height:180px; border:1px solid rgba(15,23,42,0.06); border-radius:6px; overflow:hidden; display:flex; align-items:center; justify-content:center; background:#f8fafc }
+    .thumb img, .thumb canvas { width:100%; height:100%; object-fit:cover }
+    .draggable { cursor:grab }
+    pre { background: #f8fafc; padding: 8px; border-radius:6px; color: #0f172a; border:1px solid rgba(15,23,42,0.03); }
+  </style>
+</head>
+<body class="min-h-screen p-6 font-sans">
+  <main class="max-w-6xl mx-auto">
+    <section class="glass p-6 rounded-2xl border border-gray-100">
+      <header class="flex items-center gap-4 mb-4">
+        <div class="w-12 h-12 rounded-xl flex items-center justify-center bg-white border border-gray-100">
+          <!-- small pdf icon -->
+          <svg width="36" height="36" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+            <rect x="1" y="1" width="22" height="22" rx="4" fill="#ffffff" stroke="#fca5a5"/>
+            <text x="12" y="16" text-anchor="middle" font-size="10" fill="#ef4444" font-family="Arial, Helvetica, sans-serif">PDF</text>
+          </svg>
+        </div>
+        <div>
+          <h1 class="text-2xl font-semibold">PDF Tools</h1>
+          <p class="text-sm muted">Junta, separa, reordena páginas, converte imagens ↔ PDF e exporta páginas como PNGs.</p>
+        </div>
+      </header>
+
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <!-- Left: tools and upload panels -->
+        <div class="space-y-4">
+          <div class="rounded-lg p-4 border border-gray-100">
+            <div class="flex items-center justify-between">
+              <strong>Juntar PDFs</strong>
+              <div class="text-sm muted">Arraste para reordenar</div>
+            </div>
+            <div id="mergeDrop" class="dropzone mt-3 p-3 rounded border-2 border-dashed border-gray-200 text-center hover:bg-gray-50 transition cursor-pointer">
+              <svg width="40" height="40" viewBox="0 0 24 24" fill="none" class="mx-auto mb-2"><path d="M12 3v10" stroke="#ef4444" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M21 12v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-6" stroke="#ef4444" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              <div class="text-sm muted">Solte PDFs aqui ou clique para selecionar</div>
+              <input id="mergeFiles" type="file" accept="application/pdf" multiple class="hidden" />
+            </div>
+            <div id="mergeList" class="mt-3 flex flex-col gap-2"></div>
+            <div class="mt-3 flex gap-2">
+              <button id="mergeBtn" class="flex-1 px-3 py-2 rounded bg-red-500 text-white hover:bg-red-600 transition">Juntar e Download</button>
+              <div class="relative">
+                <button id="mergeMenuBtn" class="px-3 py-2 rounded border border-gray-200">⋯</button>
+                <div id="mergeMenu" class="absolute right-0 mt-2 w-44 bg-white border border-gray-100 rounded shadow hidden">
+                  <button id="mergeToSingle" class="w-full text-left px-3 py-2 hover:bg-gray-50">Gerar PDF único</button>
+                  <button id="mergeToZip" class="w-full text-left px-3 py-2 hover:bg-gray-50">Gerar PDFs separados (zip)</button>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="mt-3 flex items-center gap-2">
+            <label class="text-sm muted">Escala:</label>
+            <select id="scaleMode" class="border border-gray-200 rounded p-1">
+              <option value="largest">Uniformizar para maior</option>
+              <option value="smallest">Uniformizar para menor</option>
+              <option value="custom">Custom (%)</option>
+            </select>
+            <input id="customScale" type="number" min="10" max="500" value="100" class="w-20 border border-gray-200 rounded p-1 hidden" />
+          </div>
+
+          <div class="rounded-lg p-4 border border-gray-100">
+            <div class="flex items-center justify-between"><strong>Imagens → PDF</strong><div class="text-sm muted">Arraste para ordenar</div></div>
+            <div id="imagesDrop" class="dropzone mt-3 p-3 rounded border-2 border-dashed border-gray-200 text-center hover:bg-gray-50 transition cursor-pointer">
+              <svg width="40" height="40" viewBox="0 0 24 24" fill="none" class="mx-auto mb-2"><rect x="3" y="3" width="18" height="14" rx="2" stroke="#059669" stroke-width="1.5"/><path d="M7 15l3-4 4 5 3-3" stroke="#059669" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              <div class="text-sm muted">Solte imagens aqui ou clique</div>
+              <input id="imagesIn" type="file" accept="image/*" multiple class="hidden" />
+            </div>
+            <div id="imagesList" class="mt-3 flex flex-col gap-2"></div>
+            <div class="mt-3 flex gap-2">
+              <button id="img2pdf" class="flex-1 px-3 py-2 rounded bg-green-600 text-white hover:bg-green-700 transition">Criar PDF</button>
+              <button id="imgMenuBtn" class="px-3 py-2 rounded border border-gray-200">⋯</button>
+            </div>
+          </div>
+
+          <div class="rounded-lg p-4 border border-gray-100">
+            <div class="flex items-center justify-between"><strong>PDF → PNG</strong><div class="text-sm muted">Exportar páginas como imagens</div></div>
+            <div class="mt-3 flex gap-2 items-center">
+              <input id="pdfForPng" type="file" accept="application/pdf" class="hidden" />
+              <button id="pdfForPngBtn" class="px-3 py-2 rounded border border-gray-200">Carregar PDF</button>
+              <button id="pdf2png" class="px-3 py-2 rounded bg-indigo-600 text-white hover:bg-indigo-700 transition">Exportar PNGs</button>
+            </div>
+          </div>
+
+          <div class="pt-2 border-t border-gray-100">
+            <span class="text-sm muted">Compartilhar / Mail</span>
+            <div class="mt-2 flex gap-2">
+              <button id="prepareMail" class="px-3 py-2 rounded border border-gray-200">Preparar Email</button>
+              <button id="shareFile" class="px-3 py-2 rounded border border-gray-200">Compartilhar</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Right: preview and pages / reorder area -->
+        <div class="lg:col-span-2 space-y-4">
+          <div class="p-4 rounded-lg border border-gray-100 bg-white">
+            <div class="flex items-start justify-between">
+              <div>
+                <h2 class="text-lg font-semibold">Preview & Reordenar</h2>
+                <p class="text-sm muted">Clique numa miniatura para pré-visualizar. Arraste cards para reordenar documentos ou páginas.</p>
+              </div>
+              <div class="flex items-center gap-2">
+                <button id="selectAll" class="px-3 py-2 rounded border border-gray-200">Selecionar tudo</button>
+                <button id="deselectAll" class="px-3 py-2 rounded border border-gray-200">Desselecionar</button>
+                <button id="removeSelected" class="px-3 py-2 rounded border border-gray-200">Remover</button>
+              </div>
+            </div>
+
+            <div class="mt-4 grid grid-cols-1 lg:grid-cols-3 gap-3">
+              <div class="col-span-2">
+                <div id="docsArea" class="flex flex-wrap gap-3"></div>
+              </div>
+              <div>
+                <div class="border rounded p-2 h-full">
+                  <h3 class="text-sm font-medium">Pré-visualização</h3>
+                  <div id="previewContainer" class="mt-2 rounded border border-gray-100 h-72 flex items-center justify-center bg-gray-50">
+                    <canvas id="previewCanvas" style="max-width:100%;max-height:100%"></canvas>
+                  </div>
+                  <div class="mt-2 text-sm muted">Use arrastar/soltar para reorganizar o fluxo antes de exportar.</div>
+                </div>
+              </div>
+            </div>
+
+            <div class="mt-4">
+              <h3 class="text-sm muted">Logs / Informações</h3>
+              <pre id="log">Pronto.</pre>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <footer class="mt-6 text-xs muted">Criado por PDF Tools — funciona inteiramente no browser (sem upload).</footer>
+    </section>
+  </main>
+
+  <script>
+    // Using PDFLib (global PDFLib) and PDF.js (global pdfjsLib)
+    pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/2.16.105/pdf.worker.min.js';
+
+    // DOM refs
+    const mergeFilesInput = document.getElementById('mergeFiles');
+    const mergeDrop = document.getElementById('mergeDrop');
+    const mergeList = document.getElementById('mergeList');
+    const mergeBtn = document.getElementById('mergeBtn');
+    const mergeMenuBtn = document.getElementById('mergeMenuBtn');
+    const mergeMenu = document.getElementById('mergeMenu');
+    const mergeToSingle = document.getElementById('mergeToSingle');
+    const mergeToZip = document.getElementById('mergeToZip');
+    const scaleMode = document.getElementById('scaleMode');
+    const customScale = document.getElementById('customScale');
+
+    const imagesDrop = document.getElementById('imagesDrop');
+    const imagesIn = document.getElementById('imagesIn');
+    const imagesList = document.getElementById('imagesList');
+    const img2pdfBtn = document.getElementById('img2pdf');
+
+    const pdfForPngInput = document.getElementById('pdfForPng');
+    const pdfForPngBtn = document.getElementById('pdfForPngBtn');
+    const pdf2pngBtn = document.getElementById('pdf2png');
+
+    const docsArea = document.getElementById('docsArea');
+    const previewCanvas = document.getElementById('previewCanvas');
+    const previewContainer = document.getElementById('previewContainer');
+    const logEl = document.getElementById('log');
+    const selectAllBtn = document.getElementById('selectAll');
+    const deselectAllBtn = document.getElementById('deselectAll');
+    const removeSelectedBtn = document.getElementById('removeSelected');
+
+    function log(msg){ logEl.textContent = String(msg); }
+
+    // State arrays for uploaded docs
+    let mergeFilesArray = []; // { file, url, thumb } orderable
+    let imagesArray = []; // { file, url, thumb }
+    let lastGeneratedBlob = null;
+
+    // Utility: create card element for a file (pdf or image)
+    function createFileCard(item, idx, type){
+      const card = document.createElement('div'); card.className='p-2 border rounded flex items-center gap-2 bg-white shadow-sm draggable-card';
+      card.draggable = true; card.dataset.index = idx; card.dataset.type = type;
+      const thumb = document.createElement('div'); thumb.className='thumb'; thumb.style.width='84px'; thumb.style.height='108px'; thumb.style.flex='none';
+      if(item.thumb) thumb.appendChild(item.thumb);
+      else {
+        const placeholder = document.createElement('div'); placeholder.style.width='100%'; placeholder.style.height='100%'; placeholder.style.background='#f8fafc'; thumb.appendChild(placeholder);
+      }
+      const meta = document.createElement('div'); meta.style.flex='1';
+      const title = document.createElement('div'); title.textContent = item.file.name; title.style.fontSize='13px'; title.style.fontWeight='600'; title.style.marginBottom='6px';
+      const small = document.createElement('div'); small.className='text-sm muted'; small.textContent = `${type.toUpperCase()} — ${Math.round(item.file.size/1024)} KB`;
+      const controls = document.createElement('div'); controls.className='flex gap-2 mt-2';
+      const viewBtn = document.createElement('button'); viewBtn.textContent='Preview'; viewBtn.className='px-2 py-1 rounded border text-sm';
+      viewBtn.addEventListener('click', ()=> previewItem(item));
+      const delBtn = document.createElement('button'); delBtn.textContent='Rem'; delBtn.className='px-2 py-1 rounded border text-sm';
+      delBtn.addEventListener('click', ()=>{ if(type==='pdf'){ mergeFilesArray.splice(idx,1); renderMergeList(); } else { imagesArray.splice(idx,1); renderImagesList(); } renderDocsArea(); });
+      controls.appendChild(viewBtn); controls.appendChild(delBtn);
+      meta.appendChild(title); meta.appendChild(small); meta.appendChild(controls);
+      card.appendChild(thumb); card.appendChild(meta);
+      // drag handlers
+      card.addEventListener('dragstart', (e)=>{ e.dataTransfer.setData('text/plain', JSON.stringify({from: idx, type})); card.style.opacity='0.5'; });
+      card.addEventListener('dragend', ()=>{ card.style.opacity='1'; });
+      card.addEventListener('dragover', (e)=>{ e.preventDefault(); card.classList.add('drag-over'); });
+      card.addEventListener('dragleave', ()=>{ card.classList.remove('drag-over'); });
+      card.addEventListener('drop', (e)=>{ e.preventDefault(); card.classList.remove('drag-over'); const data = JSON.parse(e.dataTransfer.getData('text/plain')); handleCardDrop(data.from, idx, data.type, type); });
+      return card;
+    }
+
+    function handleCardDrop(fromIndex, toIndex, fromType, toType){
+      if(fromType !== toType) return; // only reorder within same type for now
+      const arr = fromType==='pdf' ? mergeFilesArray : imagesArray;
+      const [moved] = arr.splice(fromIndex,1);
+      arr.splice(toIndex,0,moved);
+      if(fromType==='pdf') renderMergeList(); else renderImagesList();
+      renderDocsArea();
+    }
+
+    // Drag/drop for merge dropzone
+    mergeDrop.addEventListener('click', ()=> mergeFilesInput.click());
+    mergeDrop.addEventListener('dragover', e=>{ e.preventDefault(); mergeDrop.classList.add('bg-gray-50'); });
+    mergeDrop.addEventListener('dragleave', ()=> mergeDrop.classList.remove('bg-gray-50'));
+    mergeDrop.addEventListener('drop', async (e)=>{ e.preventDefault(); mergeDrop.classList.remove('bg-gray-50'); const files = Array.from(e.dataTransfer.files).filter(f=> f.type==='application/pdf'); if(files.length) { await addMergeFiles(files); } });
+    mergeFilesInput.addEventListener('change', async (e)=>{ const files = Array.from(e.target.files || []); await addMergeFiles(files); e.target.value=''; });
+
+    async function addMergeFiles(files){
+      for(const f of files){
+        const url = URL.createObjectURL(f);
+        // create thumbnail (first page) using pdf.js
+        let thumbCanvas = document.createElement('canvas'); thumbCanvas.width = 160; thumbCanvas.height = 220; try{
+          const pdf = await pdfjsLib.getDocument({data: await f.arrayBuffer()}).promise;
+          const page = await pdf.getPage(1);
+          const vp = page.getViewport({scale: 0.8}); thumbCanvas.width = vp.width; thumbCanvas.height = vp.height;
+          await page.render({canvasContext: thumbCanvas.getContext('2d'), viewport: vp}).promise;
+        }catch(e){ console.warn('thumb fail', e); }
+        mergeFilesArray.push({ file: f, url, thumb: thumbCanvas });
+      }
+      renderMergeList(); renderDocsArea(); log('PDFs adicionados: '+mergeFilesArray.length);
+    }
+
+    // Show/hide custom scale input
+    scaleMode.addEventListener('change', ()=>{
+      if(scaleMode.value === 'custom') customScale.classList.remove('hidden'); else customScale.classList.add('hidden');
+    });
+
+    function renderMergeList(){
+      mergeList.innerHTML='';
+      mergeFilesArray.forEach((it,i)=>{ const card = createFileCard(it,i,'pdf'); mergeList.appendChild(card); });
+    }
+
+    // Images drop
+    imagesDrop.addEventListener('click', ()=> imagesIn.click());
+    imagesDrop.addEventListener('dragover', e=>{ e.preventDefault(); imagesDrop.classList.add('bg-gray-50'); });
+    imagesDrop.addEventListener('dragleave', ()=> imagesDrop.classList.remove('bg-gray-50'));
+    imagesDrop.addEventListener('drop', async (e)=>{ e.preventDefault(); imagesDrop.classList.remove('bg-gray-50'); const files = Array.from(e.dataTransfer.files).filter(f=> f.type.startsWith('image/')); if(files.length) await addImages(files); });
+    imagesIn.addEventListener('change', async (e)=>{ const files = Array.from(e.target.files || []); await addImages(files); e.target.value=''; });
+
+    async function addImages(files){
+      for(const f of files){
+        const url = URL.createObjectURL(f);
+        const img = document.createElement('img'); img.src = url; await new Promise(r=> img.onload = r);
+        const thumb = document.createElement('canvas'); thumb.width = 160; thumb.height = 120; const ctx = thumb.getContext('2d'); ctx.drawImage(img,0,0,thumb.width,thumb.height);
+        imagesArray.push({ file: f, url, thumb });
+      }
+      renderImagesList(); renderDocsArea(); log('Imagens adicionadas: '+imagesArray.length);
+    }
+
+    function renderImagesList(){
+      imagesList.innerHTML='';
+      imagesArray.forEach((it,i)=>{ const card = createFileCard(it,i,'img'); imagesList.appendChild(card); });
+    }
+
+    // Render combined docs area (both pdfs and images) for arranging before final merge
+    function renderDocsArea(){
+      docsArea.innerHTML='';
+      const merged = [];
+      mergeFilesArray.forEach((it,i)=> merged.push({type:'pdf', item:it, idx:i}));
+      imagesArray.forEach((it,i)=> merged.push({type:'img', item:it, idx:i}));
+      merged.forEach((m, i)=>{
+        const el = document.createElement('div'); el.className='p-2 border rounded bg-white draggable-card'; el.draggable=true; el.dataset.index=i; el.dataset.mtype=m.type;
+        el.style.width='160px'; el.style.display='flex'; el.style.flexDirection='column'; el.style.alignItems='stretch';
+        const thumbWrap = document.createElement('div'); thumbWrap.style.height='120px'; thumbWrap.style.overflow='hidden'; thumbWrap.style.borderRadius='6px'; thumbWrap.style.background='#f8fafc';
+        if(m.item.thumb) thumbWrap.appendChild(m.item.thumb.cloneNode(true));
+        const label = document.createElement('div'); label.textContent = m.item.file.name; label.style.marginTop='6px'; label.style.fontSize='13px'; label.style.fontWeight='600';
+        el.appendChild(thumbWrap); el.appendChild(label);
+        // drag
+        el.addEventListener('dragstart', (e)=>{ e.dataTransfer.setData('text/plain', i.toString()); el.style.opacity='0.4'; });
+        el.addEventListener('dragend', ()=> el.style.opacity='1');
+        el.addEventListener('dragover', e=>{ e.preventDefault(); el.classList.add('drag-over'); });
+        el.addEventListener('dragleave', ()=> el.classList.remove('drag-over'));
+        el.addEventListener('drop', (e)=>{ e.preventDefault(); el.classList.remove('drag-over'); const from = Number(e.dataTransfer.getData('text/plain')); reorderDocs(from, i); });
+        docsArea.appendChild(el);
+      });
+    }
+
+    function reorderDocs(fromIndex, toIndex){
+      // build unified array
+      const unified = mergeFilesArray.map(a=>({type:'pdf', v:a})).concat(imagesArray.map(a=>({type:'img', v:a})));
+      const [moved] = unified.splice(fromIndex,1); unified.splice(toIndex,0,moved);
+      // split back
+      mergeFilesArray = unified.filter(u=>u.type==='pdf').map(u=>u.v);
+      imagesArray = unified.filter(u=>u.type==='img').map(u=>u.v);
+      renderMergeList(); renderImagesList(); renderDocsArea();
+    }
+
+    // Preview a file (first page for pdf, image for img)
+    async function previewItem(item){
+      if(item.file.type === 'application/pdf'){
+        const arr = await item.file.arrayBuffer(); const pdf = await pdfjsLib.getDocument({data: arr}).promise; const page = await pdf.getPage(1);
+        const vp = page.getViewport({scale: 1.2}); previewCanvas.width = vp.width; previewCanvas.height = vp.height; await page.render({canvasContext: previewCanvas.getContext('2d'), viewport: vp}).promise;
+      } else {
+        const img = new Image(); img.src = item.url; await new Promise(r=> img.onload = r); const ctx = previewCanvas.getContext('2d'); previewCanvas.width = img.width; previewCanvas.height = img.height; ctx.clearRect(0,0,img.width,img.height); ctx.drawImage(img,0,0);
+      }
+    }
+
+    // Merge: use mergeFilesArray order
+    mergeBtn.addEventListener('click', async ()=>{
+      if(mergeFilesArray.length===0){ alert('Adiciona PDFs para juntar.'); return; }
+      log('A juntar PDFs com normalização de escala...');
+      try{
+        // compute target size based on scaleMode
+        const sizes = [];
+        for(const it of mergeFilesArray){
+          try{
+            const arr = await it.file.arrayBuffer();
+            const pdf = await pdfjsLib.getDocument({data: arr}).promise;
+            const page = await pdf.getPage(1);
+            const vp = page.getViewport({scale:1});
+            sizes.push({w: vp.width, h: vp.height});
+          }catch(e){ console.warn('size detect fail', e); }
+        }
+        if(sizes.length===0){ alert('Não foi possível determinar dimensões dos PDFs.'); return; }
+        let targetW, targetH;
+        if(scaleMode.value === 'largest'){
+          targetW = Math.max(...sizes.map(s=>s.w)); targetH = Math.max(...sizes.map(s=>s.h));
+        } else if(scaleMode.value === 'smallest'){
+          targetW = Math.min(...sizes.map(s=>s.w)); targetH = Math.min(...sizes.map(s=>s.h));
+        } else { // custom percent
+          const pct = Number(customScale.value || 100)/100;
+          // choose first file as baseline
+          targetW = sizes[0].w * pct; targetH = sizes[0].h * pct;
+        }
+
+        const mergedPdf = await PDFLib.PDFDocument.create();
+        for(const it of mergeFilesArray){
+          const arr = await it.file.arrayBuffer();
+          const pdf = await pdfjsLib.getDocument({data: arr}).promise;
+          for(let p=1;p<=pdf.numPages;p++){
+            const page = await pdf.getPage(p);
+            const vp = page.getViewport({scale:1});
+            // compute scale to fit target
+            const scale = Math.min( targetW / vp.width, targetH / vp.height );
+            const renderScale = Math.max(scale, 1) * 2; // render at higher res for quality
+            const rvp = page.getViewport({scale: renderScale});
+            const canvas = document.createElement('canvas'); canvas.width = Math.round(rvp.width); canvas.height = Math.round(rvp.height);
+            await page.render({canvasContext: canvas.getContext('2d'), viewport: rvp}).promise;
+            const blob = await new Promise(res=> canvas.toBlob(res,'image/png'));
+            const imgBytes = await blob.arrayBuffer();
+            const img = await mergedPdf.embedPng(imgBytes);
+            // create page with target dimensions (use points ~= pixels here)
+            const pageW = Math.round(targetW); const pageH = Math.round(targetH);
+            const newPage = mergedPdf.addPage([pageW, pageH]);
+            // draw image centered and scaled to fit
+            const iw = img.width; const ih = img.height;
+            const drawW = pageW; const drawH = Math.round((ih/iw) * drawW);
+            newPage.drawImage(img, { x: 0, y: pageH - drawH, width: drawW, height: drawH });
+          }
+        }
+        const bytes = await mergedPdf.save(); const blob = new Blob([bytes],{type:'application/pdf'}); lastGeneratedBlob = blob;
+        const url = URL.createObjectURL(blob); const a = document.createElement('a'); a.href=url; a.download='merged.pdf'; document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(url);
+        log('Merge concluído com normalização.');
+      }catch(e){ console.error(e); alert('Erro ao juntar PDFs: '+e); }
+    });
+
+    // pdf->png upload button
+    pdfForPngBtn.addEventListener('click', ()=> pdfForPngInput.click());
+    pdfForPngInput.addEventListener('change', async (e)=>{ const f = e.target.files && e.target.files[0]; if(f) { pdfToPngHandler(f); } e.target.value=''; });
+
+    async function pdfToPngHandler(f){
+      try{
+        const arr = await f.arrayBuffer(); const pdf = await pdfjsLib.getDocument({data: arr}).promise; log('Renderizando '+pdf.numPages+' páginas...');
+        for(let i=1;i<=pdf.numPages;i++){ const page = await pdf.getPage(i); const vp = page.getViewport({scale:2}); const canvas = document.createElement('canvas'); canvas.width = vp.width; canvas.height = vp.height; await page.render({canvasContext: canvas.getContext('2d'), viewport: vp}).promise; const blob = await new Promise(r=> canvas.toBlob(r,'image/png')); const url = URL.createObjectURL(blob); const a = document.createElement('a'); a.href=url; a.download=`page-${i}.png`; document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(url); }
+        log('Export PNG concluído.');
+      }catch(e){ console.error(e); alert('Erro ao exportar PNG: '+e); }
+    }
+
+    // Images -> PDF using imagesArray order
+    img2pdfBtn.addEventListener('click', async ()=>{
+      if(imagesArray.length===0){ alert('Adiciona imagens.'); return; }
+      try{
+        const pdfDoc = await PDFLib.PDFDocument.create();
+        for(const it of imagesArray){ const arr = await it.file.arrayBuffer(); const img = it.file.type.includes('png') ? await pdfDoc.embedPng(arr) : await pdfDoc.embedJpg(arr); const page = pdfDoc.addPage([img.width, img.height]); page.drawImage(img, { x:0, y:0, width: img.width, height: img.height }); }
+        const bytes = await pdfDoc.save(); const blob = new Blob([bytes],{type:'application/pdf'}); lastGeneratedBlob = blob; const url = URL.createObjectURL(blob); const a = document.createElement('a'); a.href=url; a.download='images.pdf'; document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(url); log('PDF criado a partir de imagens.');
+      }catch(e){ console.error(e); alert('Erro a criar PDF de imagens'); }
+    });
+
+    // menus toggles
+    mergeMenuBtn.addEventListener('click', ()=> mergeMenu.classList.toggle('hidden'));
+    mergeToSingle.addEventListener('click', ()=> { mergeMenu.classList.add('hidden'); alert('Gerar PDF único (padrão)'); });
+    mergeToZip.addEventListener('click', ()=> { mergeMenu.classList.add('hidden'); alert('Gerar PDFs separados (zip) — em breve'); });
+
+    // select/deselect/remove actions operate on unified docs area selection (not implemented checkboxes here, simply clear arrays for demo)
+    selectAllBtn.addEventListener('click', ()=>{ document.querySelectorAll('.pageChk').forEach(c=>c.checked=true); });
+    deselectAllBtn.addEventListener('click', ()=>{ document.querySelectorAll('.pageChk').forEach(c=>c.checked=false); });
+    removeSelectedBtn.addEventListener('click', ()=>{ mergeFilesArray = []; imagesArray = []; renderMergeList(); renderImagesList(); renderDocsArea(); log('Todos os documentos removidos'); });
+
+    // share and mail
+    document.getElementById('prepareMail').addEventListener('click', ()=>{ const body = encodeURIComponent('Olá,\n\nSegue o PDF (anexa manualmente).\n'); const subject = encodeURIComponent('PDF — enviado via PDF Tools'); window.location.href = `mailto:?subject=${subject}&body=${body}`; });
+    document.getElementById('shareFile').addEventListener('click', async ()=>{ if(!lastGeneratedBlob){ alert('Gera um ficheiro primeiro (merge ou images → PDF).'); return; } const file = new File([lastGeneratedBlob],'file.pdf',{type:'application/pdf'}); try{ if(navigator.canShare && navigator.canShare({files:[file]})){ await navigator.share({files:[file], title:'PDF'}); } else { alert('Web Share API não disponível para ficheiros neste browser'); } }catch(e){ alert('Erro na partilha: '+e); }
+    });
+
+    // init small
+    renderMergeList(); renderImagesList(); renderDocsArea();
+
+  </script>
+</body>
+</html>

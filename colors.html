@@ -1,0 +1,346 @@
+<!doctype html>
+<html lang="pt">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Color Palettes</title>
+  <!-- Favicon: paint brush icon (inline SVG) -->
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='18' fill='%23ffffff'/%3E%3Cg transform='translate(8,8) scale(0.84)'%3E%3Crect x='42' y='48' width='10' height='34' rx='3' fill='%238B5A2B' transform='rotate(-26 47 65)'/%3E%3Cpath d='M25 18 C46 6,68 12,72 24 C76 36,62 44,54 56 C46 68,28 74,18 60 C8 46,10 28,25 18 Z' fill='%23F59E0B'/%3E%3Cpath d='M32 28 C36 38,46 44,54 50' stroke='%23C2410C' stroke-width='2' fill='none' stroke-linecap='round'/%3E%3C/g%3E%3C/svg%3E">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    body { background: #ffffff; color: #0f172a; }
+    .glass { background: #ffffff; box-shadow: 0 8px 28px rgba(2,6,23,0.06); }
+    /* ensure select/option text uses dark page color on the white background */
+    select, select option { color: #0f172a; background-color: transparent; }
+    .swatch { width: 56px; height: 56px; border-radius: 6px; border: 1px solid rgba(15,23,42,0.06); transition: transform .15s ease; }
+    .swatch-small { width: 36px; height: 36px; border-radius: 4px; border: 1px solid rgba(15,23,42,0.06); }
+    canvas { touch-action: none; }
+    input[type=range]::-webkit-slider-thumb { background: #94a3b8; }
+    .muted { color:#6b7280; }
+    pre { background: #f8fafc; padding: 8px; border-radius:6px; color: #0f172a; border:1px solid rgba(15,23,42,0.03); }
+    /* Normalize some Tailwind light text utilities to dark for this white UI */
+    .text-slate-100, .text-slate-300, .text-slate-400, .text-slate-500 { color: #0f172a !important; }
+
+    /* PDF-tools like UI helpers */
+    .dropzone { border: 2px dashed rgba(15,23,42,0.08); padding: 10px; border-radius: 8px; transition: background .12s ease, border-color .12s ease; }
+    .dropzone:hover { background: #f8fafc; border-color: rgba(15,23,42,0.12); }
+    .draggable-card { transition: transform .12s ease, box-shadow .12s ease; }
+    .draggable-card:hover { transform: translateY(-3px); box-shadow: 0 8px 20px rgba(2,6,23,0.06); }
+    .drag-over { outline: 2px dashed rgba(59,130,246,0.5); }
+    .btn { transition: background .12s ease, transform .08s ease; }
+    .btn:active { transform: translateY(1px); }
+  </style>
+</head>
+<body class="min-h-screen p-6 font-sans">
+  <main class="max-w-6xl mx-auto">
+    <section class="glass p-6 rounded-2xl shadow-2xl border border-white/5">
+      <header class="flex items-center gap-4 mb-4">
+        <div class="w-12 h-12 rounded-xl flex items-center justify-center bg-white/5 border border-white/10">
+          <svg width="36" height="36" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+            <rect x="1" y="1" width="22" height="22" rx="5" fill="#ffffff" stroke="rgba(15,23,42,0.06)"/>
+            <g transform="translate(2,2) scale(0.9)">
+              <rect x="10" y="12" width="2" height="6" rx="0.5" fill="#8B5A2B" transform="rotate(-35 11 15)"/>
+              <path d="M4 2 C8 1,12 2,14 5 C16 8,12 9,10 12 C8 15,3 16,2 11 C1 6,2 4,4 2 Z" fill="#F59E0B"/>
+            </g>
+          </svg>
+        </div>
+        <div>
+          <h1 class="text-2xl font-semibold">Paletas & Cores</h1>
+          <p class="text-sm muted">Cria paletas: analógicas, complementares, triádicas, Material, minimal, para gráficos, fundos e gradientes.</p>
+        </div>
+      </header>
+
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <div class="space-y-4">
+          <label class="block">
+            <span class="text-sm muted">Cor base</span>
+            <div class="mt-2 flex items-center gap-2">
+              <input id="baseColor" type="color" value="#3b82f6" class="w-14 h-10 p-0 border border-white/10 rounded" />
+              <input id="baseHex" class="bg-transparent border border-white/10 rounded p-2 text-slate-100 w-full" value="#3b82f6" />
+            </div>
+          </label>
+
+          <div class="grid grid-cols-2 gap-2">
+            <button id="genAnalog" class="px-3 py-2 rounded border border-white/10">Gerar Analógica</button>
+            <button id="genComp" class="px-3 py-2 rounded border border-white/10">Complementar</button>
+            <button id="genTriad" class="px-3 py-2 rounded border border-white/10">Triádica</button>
+            <button id="genMono" class="px-3 py-2 rounded border border-white/10">Monocromática</button>
+            <button id="genGradient" class="col-span-2 px-3 py-2 rounded border border-white/10">Gerar Gradiente</button>
+          </div>
+
+          <div class="pt-2 border-t border-white/5">
+            <span class="text-sm muted">Presets</span>
+            <div class="mt-2 flex flex-wrap gap-2">
+              <button data-preset="material" class="presetBtn px-3 py-1 rounded border border-white/10">Material</button>
+              <button data-preset="minimal" class="presetBtn px-3 py-1 rounded border border-white/10">Minimal</button>
+              <button data-preset="primary" class="presetBtn px-3 py-1 rounded border border-white/10">Primárias</button>
+              <button data-preset="secondary" class="presetBtn px-3 py-1 rounded border border-white/10">Secundárias</button>
+              <button data-preset="background" class="presetBtn px-3 py-1 rounded border border-white/10">Fundos</button>
+              <button data-preset="charts" class="presetBtn px-3 py-1 rounded border border-white/10">Gráficos</button>
+            </div>
+          </div>
+
+          <div class="pt-2 border-t border-white/5">
+            <span class="text-sm muted">Ações</span>
+            <div class="mt-2 flex gap-2">
+              <button id="addColor" class="px-3 py-2 rounded border border-white/10">Adicionar cor</button>
+              <button id="clearPalette" class="px-3 py-2 rounded border border-white/10">Limpar</button>
+              <button id="randomPalette" class="px-3 py-2 rounded border border-white/10">Aleatória</button>
+            </div>
+          </div>
+
+          <div class="pt-2 border-t border-white/5">
+            <span class="text-sm muted">Export / Copiar</span>
+            <div class="mt-2 flex gap-2">
+              <button id="copyCssVars" class="px-3 py-2 rounded border border-white/10">Copiar CSS vars</button>
+              <button id="downloadJson" class="px-3 py-2 rounded border border-white/10">Download JSON</button>
+            </div>
+          </div>
+
+        </div>
+
+        <div class="lg:col-span-2 space-y-4">
+          <div class="p-4 rounded-lg border border-white/5 bg-white/2">
+            <div class="flex items-center justify-between">
+              <h2 class="text-lg font-semibold">Paleta</h2>
+              <div class="text-sm muted">Arraste para reordenar (em breve)</div>
+            </div>
+
+            <div id="palette" class="mt-4 flex flex-wrap gap-3"></div>
+
+            <div class="mt-4 grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div>
+                <h3 class="text-sm muted">Preview de Gradiente</h3>
+                <div id="gradientPreview" class="mt-2 rounded p-6" style="height:120px;background:linear-gradient(90deg,#3b82f6,#06b6d4)"></div>
+                <div class="mt-2 flex gap-2">
+                  <input id="gradAngle" type="range" min="0" max="360" value="90" />
+                  <input id="gradSteps" type="number" min="2" max="8" value="2" class="w-20 bg-transparent border border-white/10 rounded p-1" />
+                </div>
+              </div>
+
+              <div>
+                <h3 class="text-sm muted">Roda de cores / Espectro</h3>
+                <div class="mt-2  gap-3">
+                  <canvas id="spectrum" width="320" height="160" class="rounded border border-white/5"></canvas>
+                  <div class="flex flex-col gap-2">
+                    <input id="hueRange" type="range" min="0" max="360" value="210" />
+                    <div class="flex gap-2 items-center">
+                      <div id="specPreview" class="swatch-small"></div>
+                      <div class="text-sm muted">Clique no espectro para escolher</div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="mt-4">
+              <h3 class="text-sm muted">Gerar CSS</h3>
+              <pre id="cssOutput">/* CSS variables here */</pre>
+            </div>
+
+          </div>
+
+          <div class="p-4 rounded-lg border border-white/5 bg-white/2">
+            <h3 class="text-sm muted">Export/Sharing</h3>
+            <div class="mt-2 grid grid-cols-1 md:grid-cols-2 gap-3">
+              <div>
+                <button id="copyJson" class="px-3 py-2 rounded border border-white/10">Copiar JSON</button>
+                <button id="openPreview" class="ml-2 px-3 py-2 rounded border border-white/10">Abrir Preview</button>
+              </div>
+              <div>
+                <label class="text-sm muted">Modo</label>
+                <select id="modeSelect" class="bg-transparent border border-white/10 rounded p-2">
+                  <option value="palette">Paleta</option>
+                  <option value="gradient">Gradiente</option>
+                  <option value="css">CSS Vars</option>
+                </select>
+              </div>
+            </div>
+          </div>
+
+        </div>
+      </div>
+
+      <footer class="mt-6 text-xs muted">Criado por Paletas — exporta paletas para design, BI e desenvolvimento.</footer>
+    </section>
+  </main>
+
+  <script>
+    // Utilities: color conversions
+    function hexToRgb(hex){
+      hex = hex.replace('#','');
+      if(hex.length===3) hex = hex.split('').map(c=>c+c).join('');
+      const bigint = parseInt(hex,16);
+      return { r: (bigint>>16)&255, g: (bigint>>8)&255, b: bigint&255 };
+    }
+    function rgbToHex(r,g,b){
+      return '#'+[r,g,b].map(x=>{ const h = x.toString(16); return h.length===1? '0'+h:h}).join('');
+    }
+    function rgbToHsl(r,g,b){
+      r/=255; g/=255; b/=255;
+      const max=Math.max(r,g,b), min=Math.min(r,g,b);
+      let h=0,s=0,l=(max+min)/2;
+      if(max!==min){
+        const d = max-min; s = l>0.5? d/(2-max-min): d/(max+min);
+        switch(max){ case r: h=(g-b)/d + (g<b?6:0); break; case g: h=(b-r)/d + 2; break; case b: h=(r-g)/d + 4; break; }
+        h/=6; h*=360;
+      }
+      return { h: Math.round(h), s: Math.round(s*100), l: Math.round(l*100) };
+    }
+    function hslToRgb(h,s,l){
+      s/=100; l/=100; h/=360;
+      if(s===0){ const v=Math.round(l*255); return {r:v,g:v,b:v}; }
+      const hue2rgb = (p,q,t)=>{ if(t<0) t+=1; if(t>1) t-=1; if(t<1/6) return p+(q-p)*6*t; if(t<1/2) return q; if(t<2/3) return p+(q-p)*(2/3-t)*6; return p; };
+      const q = l<0.5? l*(1+s): l+s-l*s; const p = 2*l-q;
+      const r = Math.round(hue2rgb(p,q,h+1/3)*255);
+      const g = Math.round(hue2rgb(p,q,h)*255);
+      const b = Math.round(hue2rgb(p,q,h-1/3)*255);
+      return { r,g,b };
+    }
+    function hslToHex(h,s,l){ const rgb=hslToRgb(h,s,l); return rgbToHex(rgb.r,rgb.g,rgb.b); }
+    function hexToHsl(hex){ const rgb=hexToRgb(hex); return rgbToHsl(rgb.r,rgb.g,rgb.b); }
+
+    // DOM
+    const baseColorInput = document.getElementById('baseColor');
+    const baseHexInput = document.getElementById('baseHex');
+    const paletteEl = document.getElementById('palette');
+    const gradientPreview = document.getElementById('gradientPreview');
+    const gradAngle = document.getElementById('gradAngle');
+    const gradSteps = document.getElementById('gradSteps');
+    const cssOutput = document.getElementById('cssOutput');
+    const spectrum = document.getElementById('spectrum');
+    const hueRange = document.getElementById('hueRange');
+    const specPreview = document.getElementById('specPreview');
+
+    let palette = ['#3b82f6','#06b6d4'];
+    let selectedIndex = 0;
+
+    function renderPalette(){
+      paletteEl.innerHTML='';
+      palette.forEach((c,i)=>{
+        const wrap = document.createElement('div'); wrap.className='flex flex-col items-center gap-2';
+        const sw = document.createElement('div'); sw.className='swatch'; sw.style.background = c;
+        const controls = document.createElement('div'); controls.className='flex gap-2 mt-2';
+        const pick = document.createElement('input'); pick.type='color'; pick.value=c; pick.className='p-0';
+        pick.addEventListener('input', e=>{ palette[i]=e.target.value; updateAfterChange(); });
+        const hex = document.createElement('input'); hex.value=c; hex.className='bg-transparent border border-white/5 rounded p-1 text-sm w-24';
+        hex.addEventListener('change', e=>{ palette[i]=e.target.value; updateAfterChange(); });
+        const del = document.createElement('button'); del.textContent='✕'; del.className='ml-2 text-sm'; del.addEventListener('click', ()=>{ palette.splice(i,1); renderPalette(); updateAfterChange(); });
+        controls.appendChild(pick); controls.appendChild(hex); controls.appendChild(del);
+        wrap.appendChild(sw); wrap.appendChild(controls);
+        paletteEl.appendChild(wrap);
+      });
+      updateCssOutput(); updateGradient();
+    }
+
+    function updateAfterChange(){ renderPalette(); }
+
+    document.getElementById('addColor').addEventListener('click', ()=>{ palette.push(baseColorInput.value); renderPalette(); });
+    document.getElementById('clearPalette').addEventListener('click', ()=>{ palette = []; renderPalette(); });
+    document.getElementById('randomPalette').addEventListener('click', ()=>{ palette = Array.from({length:6}).map(()=> randomHex()); renderPalette(); });
+
+    baseColorInput.addEventListener('input', ()=>{ baseHexInput.value = baseColorInput.value; drawSpectrum(hueRange.value); });
+    baseHexInput.addEventListener('change', ()=>{ baseColorInput.value = baseHexInput.value; drawSpectrum(hueRange.value); });
+
+    function randomHex(){ return '#'+Math.floor(Math.random()*16777215).toString(16).padStart(6,'0'); }
+
+    // Generators
+    function generateAnalogous(hex){ const hsl = hexToHsl(hex); const res=[]; const angles=[-30, -15, 0, 15, 30]; angles.forEach(a=> res.push(hslToHex((hsl.h + a + 360)%360, hsl.s, hsl.l))); return res; }
+    function generateComplementary(hex){ const hsl = hexToHsl(hex); return [hslToHex(hsl.h, hsl.s, hsl.l), hslToHex((hsl.h+180)%360, hsl.s, hsl.l)]; }
+    function generateTriadic(hex){ const hsl = hexToHsl(hex); return [hslToHex(hsl.h, hsl.s, hsl.l), hslToHex((hsl.h+120)%360, hsl.s, hsl.l), hslToHex((hsl.h+240)%360, hsl.s, hsl.l)]; }
+    function generateMonochrome(hex){ const hsl = hexToHsl(hex); return [hslToHex(hsl.h, hsl.s, Math.max(10,hsl.l-30)), hslToHex(hsl.h, hsl.s, hsl.l), hslToHex(hsl.h, hsl.s, Math.min(90,hsl.l+30))]; }
+
+    document.getElementById('genAnalog').addEventListener('click', ()=>{ palette = generateAnalogous(baseColorInput.value); renderPalette(); });
+    document.getElementById('genComp').addEventListener('click', ()=>{ palette = generateComplementary(baseColorInput.value); renderPalette(); });
+    document.getElementById('genTriad').addEventListener('click', ()=>{ palette = generateTriadic(baseColorInput.value); renderPalette(); });
+    document.getElementById('genMono').addEventListener('click', ()=>{ palette = generateMonochrome(baseColorInput.value); renderPalette(); });
+
+    // Gradient generation
+    function updateGradient(){
+      const steps = Math.max(2, Number(gradSteps.value||2));
+      const angle = Number(gradAngle.value||90);
+      const colors = palette.slice(0, steps);
+      if(colors.length<2){ gradientPreview.style.background = palette[0]||'transparent'; return; }
+      const css = `linear-gradient(${angle}deg, ${colors.join(', ')})`;
+      gradientPreview.style.background = css;
+      cssOutput.textContent = generateCssVars();
+    }
+    gradAngle.addEventListener('input', updateGradient);
+    gradSteps.addEventListener('input', updateGradient);
+    document.getElementById('genGradient').addEventListener('click', ()=>{ palette = palette.length>=2? palette : [palette[0]||baseColorInput.value, randomHex()]; updateGradient(); renderPalette(); });
+
+    // Presets
+    const PRESETS = {
+      material: ['#F44336','#E91E63','#9C27B0','#3F51B5','#2196F3','#03A9F4','#00BCD4','#4CAF50'],
+      minimal: ['#111827','#1F2937','#374151','#6B7280','#9CA3AF','#D1D5DB'],
+      primary: ['#0ea5e9','#0284c7','#075985','#0369a1'],
+      secondary: ['#f97316','#fb923c','#fca5a5','#fde68a'],
+      background: ['#020617','#0b1220','#111827','#0f172a','#0b1220'],
+      charts: ['#1f77b4','#ff7f0e','#2ca02c','#d62728','#9467bd','#8c564b','#e377c2','#7f7f7f']
+    };
+    document.querySelectorAll('.presetBtn').forEach(b=>b.addEventListener('click', e=>{ const key=e.currentTarget.dataset.preset; palette = PRESETS[key] ? PRESETS[key].slice() : []; renderPalette(); }));
+
+    // CSS vars generation
+    function generateCssVars(){
+      let out = ':root {\n';
+      palette.forEach((c,i)=> out += `  --color-${i+1}: ${c};\n`);
+      out += `  --palette-length: ${palette.length};\n}`;
+      return out;
+    }
+    document.getElementById('copyCssVars').addEventListener('click', ()=>{ navigator.clipboard.writeText(generateCssVars()); alert('CSS variables copiadas para o clipboard'); });
+
+    // Export JSON
+    document.getElementById('downloadJson').addEventListener('click', ()=>{
+      const blob = new Blob([JSON.stringify({ palette },null,2)],{type:'application/json'});
+      const url = URL.createObjectURL(blob); const a = document.createElement('a'); a.href=url; a.download='palette.json'; document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(url);
+    });
+
+    document.getElementById('copyJson').addEventListener('click', ()=>{ navigator.clipboard.writeText(JSON.stringify({ palette },null,2)); alert('JSON copiado'); });
+
+    document.getElementById('openPreview').addEventListener('click', ()=>{
+      const win = window.open('', '_blank');
+      win.document.write('<title>Palette Preview</title>');
+      const html = ['<div style="display:flex;gap:8px;padding:40px;background:#0f172a;height:100vh;align-items:center;justify-content:center">'];
+      palette.forEach(c=> html.push(`<div style="width:120px;height:120px;border-radius:8px;background:${c};box-shadow:0 2px 12px rgba(0,0,0,0.4);"></div>`));
+      html.push('</div>'); win.document.write(html.join('')); win.document.close();
+    });
+
+    // Spectrum canvas: draw saturation (x) vs lightness (y) for current hue
+    const ctx = spectrum.getContext('2d');
+    function drawSpectrum(hue){
+      const w = spectrum.width, h = spectrum.height; const img = ctx.createImageData(w,h);
+      for(let x=0;x<w;x++){
+        for(let y=0;y<h;y++){
+          const s = Math.round((x/w)*100); // 0..100
+          const l = Math.round(100 - (y/h)*100); // top bright to bottom dark
+          const rgb = hslToRgb(Number(hue), s, l);
+          const idx = (y*w + x)*4;
+          img.data[idx]=rgb.r; img.data[idx+1]=rgb.g; img.data[idx+2]=rgb.b; img.data[idx+3]=255;
+        }
+      }
+      ctx.putImageData(img,0,0);
+      const previewHex = hslToHex(Number(hue), 100, 50);
+      specPreview.style.background = previewHex;
+    }
+    drawSpectrum(hueRange.value);
+    hueRange.addEventListener('input', ()=>{ drawSpectrum(hueRange.value); });
+
+    // click to pick color from spectrum
+    spectrum.addEventListener('pointerdown', onSpecPointer);
+    function onSpecPointer(e){
+      const rect = spectrum.getBoundingClientRect(); const x = Math.max(0, Math.min(spectrum.width, Math.floor((e.clientX-rect.left)*(spectrum.width/rect.width))));
+      const y = Math.max(0, Math.min(spectrum.height, Math.floor((e.clientY-rect.top)*(spectrum.height/rect.height))));
+      const data = ctx.getImageData(x, y, 1, 1).data; const hex = rgbToHex(data[0], data[1], data[2]);
+      // set as base color and add to palette
+      baseColorInput.value = hex; baseHexInput.value = hex; palette[0]=hex; renderPalette(); updateGradient();
+    }
+
+    // CSS output
+    function updateCssOutput(){ cssOutput.textContent = generateCssVars(); }
+
+    // init
+    renderPalette(); updateGradient();
+
+  </script>
+</body>
+</html>

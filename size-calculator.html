@@ -1,0 +1,298 @@
+<!doctype html>
+<html lang="pt">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Size Calculator</title>
+  <!-- Favicon: rounded blue square with white triangle (inline SVG) -->
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='20' fill='%233b82f6'/%3E%3Cpath d='M30 65 L45 35 L60 65 Z' fill='white'/%3E%3C/svg%3E">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    /* Clean white UI helpers (aligned with pdf-tools look) */
+    body { background: #ffffff; color: #0f172a; }
+    .glass { background: #ffffff; box-shadow: 0 8px 28px rgba(2,6,23,0.06); }
+    input[type=number]::-webkit-outer-spin-button, input[type=number]::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+    /* Ensure selects show dark text on white background */
+    select, select option { color: #0f172a; background-color: transparent; }
+    /* UI helpers */
+    .dropzone { border: 2px dashed rgba(15,23,42,0.08); padding: 10px; border-radius: 8px; transition: background .12s ease, border-color .12s ease; }
+    .dropzone:hover { background: #f8fafc; border-color: rgba(15,23,42,0.12); }
+    .draggable-card { transition: transform .12s ease, box-shadow .12s ease; }
+    .draggable-card:hover { transform: translateY(-3px); box-shadow: 0 8px 20px rgba(2,6,23,0.06); }
+    .drag-over { outline: 2px dashed rgba(59,130,246,0.5); }
+    .btn { transition: background .12s ease, transform .08s ease; }
+    .btn:active { transform: translateY(1px); }
+  </style>
+</head>
+<body class="min-h-screen p-6 font-sans bg-white text-slate-900">
+  <main class="max-w-4xl w-full">
+    <section class="glass p-6 rounded-2xl border border-gray-100">
+      <header class="flex items-center gap-4 mb-4">
+        <div class="w-12 h-12 rounded-xl flex items-center justify-center bg-gray-50 border border-gray-200">
+          <!-- tiny logo -->
+          <svg width="36" height="36" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <rect x="1" y="1" width="22" height="22" rx="5" fill="#60A5FA"/>
+            <path d="M7 16 L11 8 L15 16 Z" fill="white"/>
+          </svg>
+        </div>
+        <div>
+          <h1 class="text-2xl font-semibold">Size Calculator</h1>
+          <p class="text-sm text-slate-500">Converte cm / in ↔ pixels com DPI. Escolhe um formato (A4, A3...), ou insere dimensões.</p>
+        </div>
+      </header>
+
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+        <div class="space-y-4">
+          <label class="block">
+            <span class="text-sm text-slate-500">Formato padrão</span>
+            <select id="preset" class="mt-2 w-full bg-transparent border border-gray-200 rounded p-2 text-slate-900">
+              <option value="custom">— Personalizado —</option>
+              <option value="A0">A0 (84.1 × 118.9 cm)</option>
+              <option value="A1">A1 (59.4 × 84.1 cm)</option>
+              <option value="A2">A2 (42.0 × 59.4 cm)</option>
+              <option value="A3">A3 (29.7 × 42.0 cm)</option>
+              <option value="A4">A4 (21.0 × 29.7 cm)</option>
+            </select>
+          </label>
+
+          <div class="grid grid-cols-2 gap-3">
+            <label>
+              <span class="text-sm text-slate-300">Largura</span>
+              <div class="mt-2 flex items-center gap-2">
+                <input id="widthVal" type="number" step="0.01" class="w-full bg-transparent border border-gray-200 rounded p-2 text-slate-900" placeholder="ex: 21" />
+                <select id="widthUnit" class="bg-transparent border border-gray-200 rounded p-2 text-slate-900">
+                  <option value="cm">cm</option>
+                  <option value="mm">mm</option>
+                  <option value="in">in</option>
+                  <option value="px">px</option>
+                </select>
+              </div>
+            </label>
+
+            <label>
+              <span class="text-sm text-slate-300">Altura</span>
+              <div class="mt-2 flex items-center gap-2">
+                <input id="heightVal" type="number" step="0.01" class="w-full bg-transparent border border-gray-200 rounded p-2 text-slate-900" placeholder="ex: 29.7" />
+                <select id="heightUnit" class="bg-transparent border border-gray-200 rounded p-2 text-slate-900">
+                  <option value="cm">cm</option>
+                  <option value="mm">mm</option>
+                  <option value="in">in</option>
+                  <option value="px">px</option>
+                </select>
+              </div>
+            </label>
+          </div>
+
+          <label class="block">
+            <span class="text-sm text-slate-300">DPI (PPI)</span>
+            <input id="dpi" type="number" step="1" value="150" class="mt-2 w-full bg-transparent border border-gray-200 rounded p-2 text-slate-900" />
+            <div class="flex gap-2 mt-2">
+              <button data-dpi="72" class="dpiBtn px-3 py-1 rounded border border-gray-200 text-sm">72</button>
+              <button data-dpi="96" class="dpiBtn px-3 py-1 rounded border border-gray-200 text-sm">96</button>
+              <button data-dpi="150" class="dpiBtn px-3 py-1 rounded border border-gray-200 text-sm">150</button>
+              <button data-dpi="300" class="dpiBtn px-3 py-1 rounded border border-gray-200 text-sm">300</button>
+            </div>
+          </label>
+
+          <div class="flex items-center gap-3">
+            <label class="flex items-center gap-2">
+              <input type="checkbox" id="lockAspect" checked class="accent-sky-400" />
+              <span class="text-sm text-slate-500">Manter proporção</span>
+            </label>
+            <button id="swap" class="ml-auto px-3 py-1 rounded border border-slate-700 text-sm">Inverter W/H</button>
+          </div>
+
+          <div class="flex gap-3 mt-2">
+            <button id="convertBtn" class="flex-1 bg-sky-500 hover:bg-sky-600 text-white rounded px-4 py-2 font-medium btn">Converter</button>
+            <button id="reset" class="px-4 py-2 rounded border border-gray-200 text-sm">Reset</button>
+          </div>
+        </div>
+
+        <div class="space-y-4">
+          <div class="p-4 rounded-lg border border-gray-100 bg-gray-50">
+            <h2 class="text-lg font-semibold">Resultados</h2>
+            <div class="mt-3 grid grid-cols-1 gap-3">
+              <div class="flex justify-between text-sm text-slate-300"><span>Pixels</span><strong id="outPixels">—</strong></div>
+              <div class="flex justify-between text-sm text-slate-300"><span>Dimensão física</span><strong id="outPhysical">—</strong></div>
+              <div class="flex justify-between text-sm text-slate-300"><span>Aspect ratio</span><strong id="outRatio">—</strong></div>
+              <div class="flex justify-between text-sm text-slate-300"><span>Área (cm²)</span><strong id="outArea">—</strong></div>
+            </div>
+
+              <div class="mt-4 flex gap-2">
+              <button id="copyBtn" class="px-3 py-1 rounded border border-gray-200 text-sm btn">Copiar Resultado</button>
+              <button id="downloadJson" class="px-3 py-1 rounded border border-gray-200 text-sm btn">Exportar JSON</button>
+              <button id="previewBtn" class="ml-auto px-3 py-1 rounded bg-gray-800 text-white text-sm btn">Abrir Preview</button>
+            </div>
+          </div>
+
+          <div class="p-4 rounded-lg border border-gray-100 bg-gray-50">
+            <h3 class="text-sm text-slate-300">Notas</h3>
+            <ul class="text-sm text-slate-400 mt-2 list-disc ml-5">
+              <li>DPI só afeta a conversão para pixels quando a unidade de entrada é uma dimensão física (cm, in, mm).</li>
+              <li>Se fornecer px como unidade, o DPI não altera esses valores — mas será usado ao converter px → cm/in.</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+
+      <footer class="mt-6 text-xs text-slate-400">Criado por Size Calculator — Exporta cópias das tuas dimensões para usar em Design ou impressão.</footer>
+    </section>
+  </main>
+
+  <script>
+    // Constants: A-series sizes in cm (width x height in portrait)
+    const A_SIZES = {
+      A0: [84.1, 118.9], A1: [59.4,84.1], A2: [42.0,59.4], A3: [29.7,42.0], A4: [21.0,29.7]
+    };
+
+    // Utils
+    function mmToCm(v){ return v/10; }
+    function inToCm(v){ return v*2.54; }
+    function cmToIn(v){ return v/2.54; }
+    function round(v,dec=2){ return Math.round(v * Math.pow(10,dec))/Math.pow(10,dec); }
+
+    // DOM
+    const preset = document.getElementById('preset');
+    const widthVal = document.getElementById('widthVal');
+    const widthUnit = document.getElementById('widthUnit');
+    const heightVal = document.getElementById('heightVal');
+    const heightUnit = document.getElementById('heightUnit');
+    const dpi = document.getElementById('dpi');
+    const convertBtn = document.getElementById('convertBtn');
+    const outPixels = document.getElementById('outPixels');
+    const outPhysical = document.getElementById('outPhysical');
+    const outRatio = document.getElementById('outRatio');
+    const outArea = document.getElementById('outArea');
+    const lockAspect = document.getElementById('lockAspect');
+    const swap = document.getElementById('swap');
+    const reset = document.getElementById('reset');
+    const copyBtn = document.getElementById('copyBtn');
+    const previewBtn = document.getElementById('previewBtn');
+    const downloadJson = document.getElementById('downloadJson');
+
+    // DPI quick buttons
+    document.querySelectorAll('.dpiBtn').forEach(b => b.addEventListener('click', e=>{ dpi.value = e.currentTarget.dataset.dpi; }));
+
+    // Preset change
+    preset.addEventListener('change', ()=>{
+      const v = preset.value;
+      if(v in A_SIZES){
+        widthVal.value = A_SIZES[v][0]; widthUnit.value = 'cm';
+        heightVal.value = A_SIZES[v][1]; heightUnit.value = 'cm';
+      }
+    });
+
+    swap.addEventListener('click', ()=>{
+      const wv = widthVal.value, wu = widthUnit.value;
+      widthVal.value = heightVal.value; widthUnit.value = heightUnit.value;
+      heightVal.value = wv; heightUnit.value = wu;
+    });
+
+    reset.addEventListener('click', ()=>{
+      preset.value = 'custom'; widthVal.value=''; heightVal.value=''; widthUnit.value='cm'; heightUnit.value='cm'; dpi.value=150; outPixels.textContent='—'; outPhysical.textContent='—'; outRatio.textContent='—'; outArea.textContent='—';
+    });
+
+    function toCm(value, unit){
+      if(unit === 'cm') return Number(value);
+      if(unit === 'mm') return mmToCm(Number(value));
+      if(unit === 'in') return inToCm(Number(value));
+      if(unit === 'px') {
+        // px -> cm using dpi (px / dpi inches -> *2.54)
+        const inches = Number(value)/Number(dpi.value || 1);
+        return inches * 2.54;
+      }
+      return null;
+    }
+
+    function fromCmToPx(cm){
+      const inches = cm / 2.54;
+      return inches * Number(dpi.value || 72);
+    }
+
+    function compute(){
+      if(!widthVal.value || !heightVal.value) return null;
+      const wcm = toCm(widthVal.value, widthUnit.value);
+      const hcm = toCm(heightVal.value, heightUnit.value);
+      if(wcm === null || hcm === null) return null;
+
+      const ratio = wcm / hcm;
+      const wpx = fromCmToPx(wcm);
+      const hpx = fromCmToPx(hcm);
+      const area = wcm * hcm;
+
+      return { wcm, hcm, wpx, hpx, ratio, area };
+    }
+
+    // If locked aspect and user changes width or height, keep other updated proportionally
+    widthVal.addEventListener('input', ()=>{
+      if(!lockAspect.checked) return;
+      if(!widthVal.value || !heightVal.value) return;
+      // compute physical widths in cm
+      const cur = compute();
+      if(!cur) return;
+      // if units differ, use cm conversions
+      const wcm = toCm(widthVal.value, widthUnit.value);
+      const newHcm = wcm / cur.ratio;
+      // convert back to current unit of height
+      if(heightUnit.value === 'cm') heightVal.value = round(newHcm,2);
+      else if(heightUnit.value === 'mm') heightVal.value = round(newHcm*10,2);
+      else if(heightUnit.value === 'in') heightVal.value = round(cmToIn(newHcm),3);
+      else if(heightUnit.value === 'px') heightVal.value = round(fromCmToPx(newHcm),0);
+    });
+
+    heightVal.addEventListener('input', ()=>{
+      if(!lockAspect.checked) return;
+      if(!widthVal.value || !heightVal.value) return;
+      const cur = compute();
+      if(!cur) return;
+      const hcm = toCm(heightVal.value, heightUnit.value);
+      const newWcm = hcm * cur.ratio;
+      if(widthUnit.value === 'cm') widthVal.value = round(newWcm,2);
+      else if(widthUnit.value === 'mm') widthVal.value = round(newWcm*10,2);
+      else if(widthUnit.value === 'in') widthVal.value = round(cmToIn(newWcm),3);
+      else if(widthUnit.value === 'px') widthVal.value = round(fromCmToPx(newWcm),0);
+    });
+
+    convertBtn.addEventListener('click', ()=>{
+      const res = compute();
+      if(!res){ alert('Preenche largura e altura.'); return; }
+      outPixels.textContent = `${Math.round(res.wpx)} × ${Math.round(res.hpx)} px`;
+      outPhysical.textContent = `${round(res.wcm,2)} × ${round(res.hcm,2)} cm (${round(cmToIn(res.wcm),2)} × ${round(cmToIn(res.hcm),2)} in)`;
+      outRatio.textContent = `${round(res.ratio,3)} : 1`;
+      outArea.textContent = `${round(res.area,2)} cm²`;
+
+      // store last result for copy/download
+      window.lastResult = {
+        width: {cm: round(res.wcm,3), px: Math.round(res.wpx)},
+        height: {cm: round(res.hcm,3), px: Math.round(res.hpx)},
+        dpi: Number(dpi.value), aspect_ratio: round(res.ratio,4), area_cm2: round(res.area,3)
+      };
+    });
+
+    copyBtn.addEventListener('click', ()=>{
+      if(!window.lastResult) { alert('Faz a conversão primeiro.'); return; }
+      const txt = `W: ${window.lastResult.width.px}px (${window.lastResult.width.cm}cm)\nH: ${window.lastResult.height.px}px (${window.lastResult.height.cm}cm)\nDPI: ${window.lastResult.dpi}`;
+      navigator.clipboard.writeText(txt).then(()=>{ copyBtn.textContent='Copiado!'; setTimeout(()=>copyBtn.textContent='Copiar Resultado',1200); });
+    });
+
+    downloadJson.addEventListener('click', ()=>{
+      if(!window.lastResult) { alert('Faz a conversão primeiro.'); return; }
+      const blob = new Blob([JSON.stringify(window.lastResult,null,2)],{type:'application/json'});
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a'); a.href = url; a.download = 'size-result.json'; document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(url);
+    });
+
+    previewBtn.addEventListener('click', ()=>{
+      const res = window.lastResult;
+      if(!res){ alert('Faz a conversão primeiro.'); return; }
+      const w = res.width.px, h = res.height.px;
+      const win = window.open('', '_blank');
+      win.document.write(`<title>Preview ${w}×${h}</title><style>body{display:flex;align-items:center;justify-content:center;height:100vh;margin:0;background:#0f172a} .box{width:${Math.min(900,w)}px;height:${Math.min(600,h)}px;background:white;display:flex;align-items:center;justify-content:center;font-family:Inter,sans-serif}</style><div class='box'>Preview ${w}×${h} px</div>`);
+      win.document.close();
+    });
+
+    // Initialize with A4
+    preset.value = 'A4'; preset.dispatchEvent(new Event('change'));
+  </script>
+</body>
+</html>
